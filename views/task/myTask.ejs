@@ -1,0 +1,114 @@
+<%- include('../includes/header', { pageTitle: 'Task Manager' }) %>
+<%- include('../includes/navigation', { activePage: 'my-task' }) %>
+
+<main class="container">
+    <div class="page-header">
+        <h1>My Task Board</h1>
+    </div>
+
+    <div class="row">
+        <div class="col-sm-2"></div>
+        <div class="col-sm-8">
+            <div class="well">
+                <strong>Total Tasks:</strong> <%= totalTasks %>
+                <br>
+                <strong>Page:</strong> <%= currentPage %> of <%= totalPages %>
+            </div>
+        </div>
+    </div>
+
+    <div class="row">
+        <div class="col-sm-2"></div>
+        <div class="col-sm-8">
+            <% if(tasks.length === 0){ %>
+                <div class="alert alert-info">No tasks yet.</div>
+            <% } %>
+
+            <% tasks.forEach((task) => { %>
+                <div class="panel panel-default">
+                    <div class="panel-body">
+                        <div class="task-header">
+                            <h3 class="task-title"><%= task.title %></h3>
+                            <p class="task-badges">
+                                <span class="label label-<%= task.priority === 'high' ? 'danger' : task.priority === 'midium' ? 'warning' : 'default' %>">
+                                    <%= task.priority === 'midium' ? 'Medium' : task.priority.charAt(0).toUpperCase() + task.priority.slice(1) %> Priority
+                                </span>
+                                <span class="label label-info text-capitalize"><%= task.status %></span>
+                            </p>
+                        </div>
+
+                        <p><%= task.description %></p>
+
+                        <p class="task-dates">
+                            <strong>Start:</strong> <%= task.startDate ? new Date(task.startDate).toLocaleDateString() : 'Not set' %>
+                            <br>
+                            <strong>End:</strong> <%= task.endDate ? new Date(task.endDate).toLocaleDateString() : 'Not set' %>
+                        </p>
+
+                        <div class="task-actions">
+                            <form action="/update-status/<%= task._id %>" method="post" class="inline-form">
+                                <select class="form-control input-sm status-select" name="status" onchange="this.form.submit()">
+                                    <option value="created" <%= task.status === 'created' ? 'selected' : '' %>>Created</option>
+                                    <option value="pending" <%= task.status === 'pending' ? 'selected' : '' %>>Pending</option>
+                                    <option value="in-progress" <%= task.status === 'in-progress' ? 'selected' : '' %>>In Progress</option>
+                                    <option value="completed" <%= task.status === 'completed' ? 'selected' : '' %>>Completed</option>
+                                    <option value="on-hold" <%= task.status === 'on-hold' ? 'selected' : '' %>>On Hold</option>
+                                </select>
+                                <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                            </form>
+
+                            <form action="/edit-task/<%= task._id %>" method="post" class="inline-form">
+                                <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                                <button class="btn btn-default btn-sm" type="submit">Edit</button>
+                            </form>
+
+                            <form action="/delete-task/<%= task._id %>" method="post" class="inline-form">
+                                <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                                <button class="btn btn-danger btn-sm" type="submit">Delete</button>
+                            </form>
+                        </div>
+                    </div>
+                </div>
+            <% }) %>
+
+            <% if (totalPages > 1) { %>
+                <nav class="text-center">
+                    <ul class="pagination pagination-sm">
+                        <% if (hasPreviousPage) { %>
+                            <li>
+                                <a href="/all-task?page=<%= previousPage %>" aria-label="Previous">
+                                    <span aria-hidden="true">&laquo;</span>
+                                </a>
+                            </li>
+                        <% } else { %>
+                            <li class="disabled">
+                                <span aria-hidden="true">&laquo;</span>
+                            </li>
+                        <% } %>
+    
+                        <% for (let page = 1; page <= totalPages; page++) { %>
+                            <li class="<%= page === currentPage ? 'active' : '' %>">
+                                <a href="/my-task?page=<%= page %>"><%= page %></a>
+                            </li>
+                        <% } %>
+    
+                        <% if (hasNextPage) { %>
+                            <li>
+                                <a href="/my-task?page=<%= nextPage %>" aria-label="Next">
+                                    <span aria-hidden="true">&raquo;</span>
+                                </a>
+                            </li>
+                        <% } else { %>
+                            <li class="disabled">
+                                <span aria-hidden="true">&raquo;</span>
+                            </li>
+                        <% } %>
+                    </ul>
+                </nav>
+            <% } %>
+
+        </div>
+    </div>
+</main>
+
+<%- include('../includes/footer') %>

@@ -1,0 +1,80 @@
+<%- include('../includes/header', { pageTitle: 'Edit Task' }) %>
+<%- include('../includes/navigation', { activePage: 'edit' }) %>
+
+    <main class="container">
+        <div class="row">
+            <div class="col-sm-6 col-sm-offset-3">
+                <div class="page-header">
+                    <h1>Edit Task</h1>
+                </div>
+                <%- include('../includes/messages') %>
+
+                <div class="panel panel-default">
+                    <div class="panel-body">
+                        <form action="/update-task/<%=task._id%>" method="post">
+                            <div class="form-group">
+                                <label>Title</label>
+                                <input class="form-control <%= validationErrors.title ? 'input-error' : '' %>" type="text" name="title" value="<%= task.title %>" required>
+                    <% if (validationErrors.title) { %>
+                                <p class="help-block text-danger"><%= validationErrors.title %></p>
+                    <% } %>
+                            </div>
+                            <div class="form-group">
+                                <label>Description</label>
+                                <textarea class="form-control <%= validationErrors.description ? 'input-error' : '' %>" name="description" rows="4" required><%= task.description %></textarea>
+                    <% if (validationErrors.description) { %>
+                                <p class="help-block text-danger"><%= validationErrors.description %></p>
+                    <% } %>
+                            </div>
+                            <div class="form-group">
+                                <label>Priority</label>
+                                <div class="radio">
+                                    <label><input type="radio" name="priority" value="high" <%= task.priority === 'high' ? 'checked' : '' %> required> High</label>
+                                </div>
+                                <div class="radio">
+                                    <label><input type="radio" name="priority" value="midium" <%= task.priority === 'midium' ? 'checked' : '' %> required> Medium</label>
+                                </div>
+                                <div class="radio">
+                                    <label><input type="radio" name="priority" value="low" <%= task.priority === 'low' ? 'checked' : '' %> required> Low</label>
+                                </div>
+                                <% if (validationErrors.priority) { %>
+                                    <p class="help-block text-danger"><%= validationErrors.priority %></p>
+                                <% } %>
+                            </div>
+                            <div class="form-group">
+                                <label>Status</label>
+                                <select class="form-control <%= validationErrors.status ? 'input-error' : '' %>" name="status">
+                                    <option value="created" <%= task.status === 'created' ? 'selected' : '' %>>Created</option>
+                                    <option value="pending" <%= task.status === 'pending' ? 'selected' : '' %>>Pending</option>
+                                    <option value="in-progress" <%= task.status === 'in-progress' ? 'selected' : '' %>>In Progress</option>
+                                    <option value="completed" <%= task.status === 'completed' ? 'selected' : '' %>>Completed</option>
+                                    <option value="on-hold" <%= task.status === 'on-hold' ? 'selected' : '' %>>On Hold</option>
+                                </select>
+                                <% if (validationErrors.status) { %>
+                                    <p class="help-block text-danger"><%= validationErrors.status %></p>
+                                <% } %>
+                            </div>
+                            <div class="form-group">
+                                <label>Start Date</label>
+                                <input class="form-control <%= validationErrors.startDate ? 'input-error' : '' %>" type="date" name="startDate" value="<%= task.startDate ? new Date(task.startDate).toISOString().split('T')[0] : '' %>">
+                                <% if (validationErrors.startDate) { %>
+                                    <p class="help-block text-danger"><%= validationErrors.startDate %></p>
+                                <% } %>
+                            </div>
+                            <div class="form-group">
+                                <label>End Date</label>
+                                <input class="form-control <%= validationErrors.endDate ? 'input-error' : '' %>" type="date" name="endDate" value="<%= task.endDate ? new Date(task.endDate).toISOString().split('T')[0] : '' %>">
+                                <% if (validationErrors.endDate) { %>
+                                    <p class="help-block text-danger"><%= validationErrors.endDate %></p>
+                                <% } %>
+                            </div>
+                            <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                            <button class="btn btn-primary" type="submit">Save Changes</button>
+                            <a class="btn btn-default" href="/">Back</a>
+                        </form>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </main>
+<%- include('../includes/footer') %>

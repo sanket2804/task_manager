@@ -1,0 +1,89 @@
+<%- include('../includes/header', { pageTitle: 'All Tasks' }) %>
+<%- include('../includes/navigation', { activePage: 'all-task' }) %>
+
+    <main class="container">
+        <div class="page-header">
+            <h1>All Tasks</h1>
+        </div>
+
+        <div class="row">
+            <div class="col-sm-2"></div>
+            <div class="col-sm-8">
+                <div class="well">
+                    <strong>Total Tasks:</strong> <%= totalTasks %>
+                    <br>
+                    <strong>Page:</strong> <%= currentPage %> of <%= totalPages %>
+                </div>
+            </div>
+        </div>
+
+        <div class="row">
+            <div class="col-sm-2"></div>
+            <div class="col-sm-8">
+        <% if (tasks.length === 0) { %>
+            <div class="alert alert-info">No public tasks available yet.</div>
+        <% } %>
+
+        <% tasks.forEach((task) => { %>
+            <div class="panel panel-default">
+                <div class="panel-body">
+                    <h3 class="task-title"><%= task.title %></h3>
+                    <p>
+                        <span class="label label-<%= task.priority === 'high' ? 'danger' : task.priority === 'midium' ? 'warning' : 'default' %>">
+                                <%= task.priority === 'midium' ? 'Medium' : task.priority.charAt(0).toUpperCase() + task.priority.slice(1) %> Priority
+                        </span>
+                        <span class="label label-info text-capitalize"><%= task.status %></span>
+                    </p>
+                    <p><%= task.description %></p>
+                    <p>
+                        <strong>Start:</strong> <%= task.startDate ? new Date(task.startDate).toLocaleDateString() : 'Not set' %>
+                        <br>
+                        <strong>End:</strong> <%= task.endDate ? new Date(task.endDate).toLocaleDateString() : 'Not set' %>
+                        <br>
+                        <strong>Created:</strong> <%= task.createdAt ? new Date(task.createdAt).toLocaleDateString() : 'Not set' %>
+                        <br>
+                        <strong>Created By:</strong> <%= task.createdBy %>
+                    </p>
+                    <p class="text-muted">Read-only public view</p>
+                </div>
+            </div>
+        <% }) %>
+
+        <% if (totalPages > 1) { %>
+            <nav class="text-center">
+                <ul class="pagination pagination-sm">
+                    <% if (hasPreviousPage) { %>
+                        <li>
+                            <a href="/all-task?page=<%= previousPage %>" aria-label="Previous">
+                                <span aria-hidden="true">&laquo;</span>
+                            </a>
+                        </li>
+                    <% } else { %>
+                        <li class="disabled">
+                            <span aria-hidden="true">&laquo;</span>
+                        </li>
+                    <% } %>
+
+                    <% for (let page = 1; page <= totalPages; page++) { %>
+                        <li class="<%= page === currentPage ? 'active' : '' %>">
+                            <a href="/all-task?page=<%= page %>"><%= page %></a>
+                        </li>
+                    <% } %>
+
+                    <% if (hasNextPage) { %>
+                        <li>
+                            <a href="/all-task?page=<%= nextPage %>" aria-label="Next">
+                                <span aria-hidden="true">&raquo;</span>
+                            </a>
+                        </li>
+                    <% } else { %>
+                        <li class="disabled">
+                            <span aria-hidden="true">&raquo;</span>
+                        </li>
+                    <% } %>
+                </ul>
+            </nav>
+        <% } %>
+            </div>
+    </main>
+<%- include('../includes/footer') %>

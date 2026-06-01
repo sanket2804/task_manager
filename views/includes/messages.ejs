@@ -1,0 +1,27 @@
+<% if ((flashSuccess && flashSuccess.length) || (flashError && flashError.length) || (flashInfo && flashInfo.length) || (formErrors && formErrors.length)) { %>
+    <div>
+        <% if (flashSuccess && flashSuccess.length) { %>
+            <% flashSuccess.forEach((message) => { %>
+                <div class="alert alert-success"><%= message %></div>
+            <% }) %>
+        <% } %>
+
+        <% if (flashError && flashError.length) { %>
+            <% flashError.forEach((message) => { %>
+                <div class="alert alert-danger"><%= message %></div>
+            <% }) %>
+        <% } %>
+
+        <% if (flashInfo && flashInfo.length) { %>
+            <% flashInfo.forEach((message) => { %>
+                <div class="alert alert-info"><%= message %></div>
+            <% }) %>
+        <% } %>
+
+        <% if (formErrors && formErrors.length) { %>
+            <% formErrors.forEach((message) => { %>
+                <div class="alert alert-danger"><%= message %></div>
+            <% }) %>
+        <% } %>
+    </div>
+<% } %>
