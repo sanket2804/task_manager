@@ -21,7 +21,7 @@ This project helps users manage daily work in one place. A user can create an ac
 
 - Express - handles routes and server logic
 - EJS - renders the frontend pages
-- MongoDB` stores users and tasks
+- MongoDB - stores users and tasks
 - Mongoose - ODM library to connect MongoDB to NodeJS
 - express-session - Authentication / session
 - express-validation - for validation 
