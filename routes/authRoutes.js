@@ -1,13 +1,23 @@
 const express = require('express');
 const router = express.Router();
 
+const rateLimit = require('express-rate-limit');
+
+const authLimiter = rateLimit({
+    windowMs: 15 * 60 * 1000, // 15 minutes
+    max: 20,
+    message: 'Too many attempts, please try again later.',
+    standardHeaders: true,
+    legacyHeaders: false,
+});
+
 const { body } = require('express-validator');
 
 const authController = require('../controllers/authController');
 
 router.get('/register', authController.getRegister);
 
-router.post('/register', [
+router.post('/register', authLimiter, [
     body('email')
         .trim()
         .isEmail()
@@ -19,9 +29,9 @@ router.post('/register', [
         .withMessage('Password must be at least 6 characters long.'),
 ], authController.postRegister);
 
-router.get('/login', authController.getLogin);
+router.get('/login', authLimiter, authController.getLogin);
 
-router.post('/login', [
+router.post('/login', authLimiter, [
     body('email')
         .trim()
         .isEmail().withMessage('Enter a valid email address.'),
@@ -33,9 +43,9 @@ router.post('/login', [
 
 router.post('/logout', authController.logout);
 
-router.get('/forgot-password', authController.forgotPassword);
+router.get('/forgot-password', authLimiter, authController.forgotPassword);
 
-router.post('/forgot-password', [
+router.post('/forgot-password', authLimiter, [
     body('email')
         .trim()
         .isEmail()

@@ -17,7 +17,7 @@ const taskValidators = [
         .isString().withMessage('Description must be string.')
         .isLength({ max: 1000 }).withMessage('Description must be 1000 characters or fewer.'),
     body('priority')
-        .isIn(['high', 'midium', 'low']).withMessage('Select a valid priority.'),
+        .isIn(['high', 'medium', 'low']).withMessage('Select a valid priority.'),
     body('status')
         .isIn(['created', 'pending', 'in-progress', 'completed', 'on-hold']).withMessage('Select a valid status.'),
     body('startDate')

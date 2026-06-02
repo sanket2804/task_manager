@@ -30,8 +30,8 @@
                         <div class="task-header">
                             <h3 class="task-title"><%= task.title %></h3>
                             <p class="task-badges">
-                                <span class="label label-<%= task.priority === 'high' ? 'danger' : task.priority === 'midium' ? 'warning' : 'default' %>">
-                                    <%= task.priority === 'midium' ? 'Medium' : task.priority.charAt(0).toUpperCase() + task.priority.slice(1) %> Priority
+                                <span class="label label-<%= task.priority === 'high' ? 'danger' : task.priority === 'medium' ? 'warning' : 'default' %>">
+                                    <%= task.priority === 'medium' ? 'Medium' : task.priority.charAt(0).toUpperCase() + task.priority.slice(1) %> Priority
                                 </span>
                                 <span class="label label-info text-capitalize"><%= task.status %></span>
                             </p>
@@ -76,7 +76,7 @@
                     <ul class="pagination pagination-sm">
                         <% if (hasPreviousPage) { %>
                             <li>
-                                <a href="/all-task?page=<%= previousPage %>" aria-label="Previous">
+                                <a href="/my-task?page=<%= previousPage %>" aria-label="Previous">
                                     <span aria-hidden="true">&laquo;</span>
                                 </a>
                             </li>

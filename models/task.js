@@ -18,8 +18,8 @@ const taskSchema = new mongoose.Schema({
     },
     priority: {
         type: String,
-        enum: ['high', 'low', 'midium'],
-        default: 'midium',
+        enum: ['high', 'low', 'medium'],
+        default: 'medium',
         required: true,
     },
     startDate: {

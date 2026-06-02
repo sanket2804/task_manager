@@ -29,8 +29,8 @@
                 <div class="panel-body">
                     <h3 class="task-title"><%= task.title %></h3>
                     <p>
-                        <span class="label label-<%= task.priority === 'high' ? 'danger' : task.priority === 'midium' ? 'warning' : 'default' %>">
-                                <%= task.priority === 'midium' ? 'Medium' : task.priority.charAt(0).toUpperCase() + task.priority.slice(1) %> Priority
+                        <span class="label label-<%= task.priority === 'high' ? 'danger' : task.priority === 'medium' ? 'warning' : 'default' %>">
+                                <%= task.priority === 'medium' ? 'Medium' : task.priority.charAt(0).toUpperCase() + task.priority.slice(1) %> Priority
                         </span>
                         <span class="label label-info text-capitalize"><%= task.status %></span>
                     </p>

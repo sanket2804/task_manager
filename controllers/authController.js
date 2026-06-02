@@ -1,4 +1,3 @@
-require('dotenv').config();
 const crypto = require('crypto');
 const { promisify } = require('util');
 
@@ -6,20 +5,18 @@ const bcrypt = require('bcryptjs');
 const { validationResult } = require('express-validator');
 const sgMail = require('@sendgrid/mail');
 
+const logger = require('../utils/logger');
+
 const User = require('../models/user');
 
 sgMail.setApiKey(process.env.SGAPIKEY);
 
 const randomBytesAsync = promisify(crypto.randomBytes);
 
-const mapValidationErrors = (errors) => {
-    return errors.array().reduce((acc, error) => {
-        if (!acc[error.path]) {
-            acc[error.path] = error.msg;
-        }
-        return acc;
-    }, {});
-};
+const { mapValidationErrors } = require('../utils/validationHelpers');
+
+const BCRYPT_ROUNDS = 12;
+const RESET_TOKEN_TTL_MS = 60 * 60 * 1000;
 
 const renderRegister = (res, options = {}) => {
     return res.status(options.statusCode || 200).render('auth/register', {
@@ -83,7 +80,7 @@ exports.postRegister = async (req, res) => {
             });
         }
 
-        const hashedPassword = await bcrypt.hash(password, 12);
+        const hashedPassword = await bcrypt.hash(password, BCRYPT_ROUNDS);
 
         await User.create({
             email,
@@ -94,7 +91,7 @@ exports.postRegister = async (req, res) => {
 
         const msg = {
             to: email,
-            from: 'sanket.shinde@neosoftmail.com',
+            from: process.env.EMAIL_FROM,
             subject: 'Hello from Taskmodule.com',
             text: 'Hello',
             html: '<strong>Register Successfully</strong>',
@@ -106,7 +103,7 @@ exports.postRegister = async (req, res) => {
 
         return res.redirect(303, '/login');
     } catch (err) {
-        console.log(err);
+        logger.error({ err }, 'Failed to Register');
         req.flash('error', 'Unable to register right now. Please try again.');
         return res.redirect(303, '/register');
     }
@@ -131,32 +128,29 @@ exports.postLogin = async (req, res) => {
         }
 
         const user = await User.findOne({ email });
-        if (!user) {
-            return renderLogin(res, {
-                statusCode: 404,
-                oldInput: { email, password: '' },
-                validationErrors: { email: 'No account found with this email.' },
-                formErrors: ['No account found with this email.'],
-            });
-        }
+        const isMatch = user ? await bcrypt.compare(password, user.password) : false;
 
-        const isMatch = await bcrypt.compare(password, user.password);
-        if (!isMatch) {
+        if (!user || !isMatch) {
             return renderLogin(res, {
                 statusCode: 401,
                 oldInput: { email, password: '' },
-                validationErrors: { password: 'Incorrect password.' },
-                formErrors: ['Incorrect password.'],
+                validationErrors: { email: 'Invalid email or password.' },
+                formErrors: ['Invalid email or password.'],
             });
         }
 
-        req.session.isLoggedIn = true;
-        req.session.user = user;
-        req.flash('success', 'Logged in successfully.');
-
-        return res.redirect(303, '/');
+        req.session.regenerate((err) => {
+            if (err) {
+                req.flash('error', 'Unable to log in right now. Please try again.');
+                return res.redirect(303, '/login');
+            }
+            req.session.isLoggedIn = true;
+            req.session.user = { _id: user._id, email: user.email };
+            req.flash('success', 'Logged in successfully.');
+            return res.redirect(303, '/');
+        });
     } catch (err) {
-        console.log(err);
+        logger.error({ err }, 'Unable to log in');
         req.flash('error', 'Unable to log in right now. Please try again.');
         return res.redirect(303, '/login');
     }
@@ -200,16 +194,16 @@ exports.postPassword = async (req, res) => {
         }
 
         user.resetToken = token;
-        user.resetTokenExpiration = Date.now() + 3600000;
+        user.resetTokenExpiration = Date.now() + RESET_TOKEN_TTL_MS;
         await user.save();
 
         const msg = {
             to: email,
-            from: 'sanket.shinde@neosoftmail.com',
+            from: process.env.EMAIL_FROM,
             subject: 'Password reset',
             html: `
                 <p>You requested a password reset</p>
-                <p>Click this <a href="http://localhost:3000/reset-password/${token}">link</a> to set a new password.</p>
+                <p>Click this <a href="${process.env.APP_BASE_URL}/reset-password/${token}">link</a> to set a new password.</p>
             `,
         };
 
@@ -217,9 +211,9 @@ exports.postPassword = async (req, res) => {
         req.flash('success', 'Password reset link sent to your email.');
         return res.redirect(303, '/login');
     } catch (err) {
-        console.log(err);
+        logger.error({ err }, 'Unable to send reset link');
         req.flash('error', 'Unable to send reset link right now. Please try again.');
-        return res.redirect(500, '/forgot-password');
+        return res.redirect(303, '/forgot-password');
     }
 };
 
@@ -242,19 +236,12 @@ exports.resetPassword = async (req, res) => {
             token,
         });
     } catch (err) {
-        console.log(err);
+        logger.error({ err }, 'Unable to open reset password page.');
         req.flash('error', 'Unable to open reset password page.');
         return res.redirect(303, '/forgot-password');
     }
 };
 
-exports.newPassword = (req, res) => {
-    return renderNewPassword(res, {
-        statusCode: 200,
-        userId: '',
-        token: '',
-    });
-};
 
 exports.setNewPassword = async (req, res) => {
     try {
@@ -283,7 +270,7 @@ exports.setNewPassword = async (req, res) => {
             return res.redirect(303, '/login');
         }
 
-        const hashedPassword = await bcrypt.hash(password, 12);
+        const hashedPassword = await bcrypt.hash(password, BCRYPT_ROUNDS);
 
         user.password = hashedPassword;
         user.resetToken = undefined;
@@ -293,7 +280,7 @@ exports.setNewPassword = async (req, res) => {
         req.flash('success', 'Password updated successfully. Please log in.');
         return res.redirect(303, '/login');
     } catch (err) {
-        console.log(err);
+        logger.error({ err }, 'Unable to reset password right now.');
         req.flash('error', 'Unable to reset password right now. Please try again.');
         return res.redirect(303, '/forgot-password');
     }
