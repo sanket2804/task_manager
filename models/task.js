@@ -29,12 +29,16 @@ const taskSchema = new mongoose.Schema({
         type: Date,
     },
     createdBy: {
-        type : String,
-        required : true,
+        type: mongoose.Schema.Types.ObjectId,
+        ref: 'User',
+        required: true,
+        index: true,
     },
 },
 {
     timestamps: true,
 });
+
+taskSchema.index({ createdBy: 1, createdAt: -1 });
 
 module.exports = mongoose.model('Task', taskSchema);

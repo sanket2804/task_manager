@@ -3,8 +3,11 @@ const mongoose = require('mongoose'); // Object Data Modeling (ODM) library for 
 // User Schema
 const userSchema = new mongoose.Schema({
     email: {
-        type : String,
-        required : true,
+        type: String,
+        required: true,
+        unique: true,
+        lowercase: true,
+        trim: true,
     },
     password: {
         type : String,
@@ -20,5 +23,7 @@ const userSchema = new mongoose.Schema({
 {
     timestamps: true,
 });
+
+userSchema.index({ resetToken: 1 }, { sparse: true });
 
 module.exports = mongoose.model('User', userSchema);

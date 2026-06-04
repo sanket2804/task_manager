@@ -1,6 +1,6 @@
 const { validationResult } = require('express-validator');
 
-const Task = require('../models/task');
+const taskService = require('../services/taskService');
 
 const { mapValidationErrors } = require('../utils/validationHelpers');
 
@@ -34,27 +34,36 @@ const renderTaskEdit = (res, task, options = {}) => {
     });
 };
 
+const forwardTaskError = (err, req, next, operation) => {
+    err.context = {
+        operation,
+        userId: req.session?.user?._id,
+        taskId: req.params?.id,
+    };
+    return next(err);
+};
+
 exports.getTask = async (req, res, next) => {
     try {
-        const createdBy = req.session.user.email;
-        const tasks = await Task.find({ createdBy }).sort({ createdAt: -1 });
+        const createdBy = req.session.user._id;
+        const tasks = await taskService.getUserTasks(createdBy);
         return renderTaskIndex(res, tasks, { statusCode: 200 });
     } catch (err) {
-        return next(err);
+        return forwardTaskError(err, req, next, 'getTask');
     }
 };
 
 exports.myTask = async (req, res, next) => {
     try {
-        const createdBy = req.session.user.email;
+        const createdBy = req.session.user._id;
         const currentPage = Math.max(parseInt(req.query.page, 10) || 1, 1);
-        const totalTasks = await Task.countDocuments({ createdBy });
+        const totalTasks = await taskService.countUserTasks(createdBy);
         const totalPages = Math.max(Math.ceil(totalTasks / PER_PAGE), 1);
         const safePage = currentPage > totalPages ? totalPages : currentPage;
-        const tasks = await Task.find({ createdBy })
-            .sort({ createdAt: -1 })
-            .skip((safePage - 1) * PER_PAGE)
-            .limit(PER_PAGE);
+        const tasks = await taskService.getUserTasks(createdBy, {
+            page: safePage,
+            limit: PER_PAGE,
+        });
 
         return res.status(200).render('task/myTask', {
             tasks,
@@ -67,17 +76,17 @@ exports.myTask = async (req, res, next) => {
             nextPage: safePage + 1,
         });
     } catch (err) {
-        return next(err);
+        return forwardTaskError(err, req, next, 'myTask');
     }
 };
 
 exports.addTask = async (req, res, next) => {
     try {
-        const createdBy = req.session.user.email;
-        const tasks = await Task.find({ createdBy }).sort({ createdAt: -1 });
+        const createdBy = req.session.user._id;
         const errors = validationResult(req);
 
         if (!errors.isEmpty()) {
+            const tasks = await taskService.getUserTasks(createdBy);
             return renderTaskIndex(res, tasks, {
                 statusCode: 422,
                 oldInput: buildTaskInput(req.body),
@@ -88,19 +97,19 @@ exports.addTask = async (req, res, next) => {
 
         const { title, description, priority, status, startDate, endDate } = req.body;
 
-        await Task.create({ title, description, priority, status, startDate, endDate, createdBy });
+        await taskService.createTask({ title, description, priority, status, startDate, endDate, createdBy });
         req.flash('success', 'Task created successfully.');
         return res.redirect(303, '/');
     } catch (err) {
-        return next(err);
+        return forwardTaskError(err, req, next, 'addTask');
     }
 };
 
 exports.deleteTask = async (req, res, next) => {
     try {
         const id = req.params.id;
-        const createdBy = req.session.user.email;
-        const task = await Task.findOneAndDelete({ _id: id, createdBy });
+        const createdBy = req.session.user._id;
+        const task = await taskService.deleteUserTask(id, createdBy);
         if (!task) {
             req.flash('error', 'Task not found.');
             return res.redirect(303, '/');
@@ -108,15 +117,15 @@ exports.deleteTask = async (req, res, next) => {
         req.flash('success', 'Task deleted successfully.');
         return res.redirect(303, '/');
     } catch (err) {
-        return next(err);
+        return forwardTaskError(err, req, next, 'deleteTask');
     }
 };
 
 exports.editTask = async (req, res, next) => {
     try {
         const id = req.params.id;
-        const createdBy = req.session.user.email;
-        const task = await Task.findOne({ _id: id, createdBy });
+        const createdBy = req.session.user._id;
+        const task = await taskService.getUserTaskById(id, createdBy);
 
         if (!task) {
             req.flash('error', 'Task not found.');
@@ -125,19 +134,19 @@ exports.editTask = async (req, res, next) => {
 
         return renderTaskEdit(res, task, { statusCode: 200 });
     } catch (err) {
-        return next(err);
+        return forwardTaskError(err, req, next, 'editTask');
     }
 };
 
 exports.updateTask = async (req, res, next) => {
     try {
         const id = req.params.id;
-        const createdBy = req.session.user.email;
+        const createdBy = req.session.user._id;
         const errors = validationResult(req);
 
         if (!errors.isEmpty()) {
             // Still need the task for the edit form — only fetch on validation failure
-            const task = await Task.findOne({ _id: id, createdBy });
+            const task = await taskService.getUserTaskById(id, createdBy);
             if (!task) {
                 req.flash('error', 'Task not found.');
                 return res.redirect(303, '/');
@@ -151,10 +160,14 @@ exports.updateTask = async (req, res, next) => {
         }
 
         const { title, description, priority, status, startDate, endDate } = req.body;
-        const updatedTask = await Task.findOneAndUpdate(
-            { _id: id, createdBy },
-            { title, description, priority, status, startDate, endDate }
-        );
+        const updatedTask = await taskService.updateUserTask(id, createdBy, {
+            title,
+            description,
+            priority,
+            status,
+            startDate,
+            endDate,
+        });
 
         if (!updatedTask) {
             req.flash('error', 'Task not found.');
@@ -164,14 +177,14 @@ exports.updateTask = async (req, res, next) => {
         req.flash('success', 'Task updated successfully.');
         return res.redirect(303, '/');
     } catch (err) {
-        return next(err);
+        return forwardTaskError(err, req, next, 'updateTask');
     }
 };
 
 exports.updateStatus = async (req, res, next) => {
     try {
         const id = req.params.id;
-        const createdBy = req.session.user.email;
+        const createdBy = req.session.user._id;
         const errors = validationResult(req);
 
         if (!errors.isEmpty()) {
@@ -179,9 +192,7 @@ exports.updateStatus = async (req, res, next) => {
             return res.redirect(303, '/');
         }
 
-        const task = await Task.findOneAndUpdate({ _id: id, createdBy }, {
-            status: req.body.status,
-        });
+        const task = await taskService.updateUserTaskStatus(id, createdBy, req.body.status);
         if (!task) {
             req.flash('error', 'Task not found.');
             return res.redirect(303, '/');
@@ -189,20 +200,20 @@ exports.updateStatus = async (req, res, next) => {
         req.flash('success', 'Task status updated.');
         return res.redirect(303, '/');
     } catch (err) {
-        return next(err);
+        return forwardTaskError(err, req, next, 'updateStatus');
     }
 };
 
 exports.allTask = async (req, res, next) => {
     try {
         const currentPage = Math.max(parseInt(req.query.page, 10) || 1, 1);
-        const totalTasks = await Task.countDocuments();
+        const totalTasks = await taskService.countAllTasks();
         const totalPages = Math.max(Math.ceil(totalTasks / PER_PAGE), 1);
         const safePage = currentPage > totalPages ? totalPages : currentPage;
-        const tasks = await Task.find()
-            .sort({ createdAt: -1 })
-            .skip((safePage - 1) * PER_PAGE)
-            .limit(PER_PAGE);
+        const tasks = await taskService.getAllTasks({
+            page: safePage,
+            limit: PER_PAGE,
+        });
 
         return res.status(200).render('task/allTask', {
             tasks,
@@ -215,6 +226,6 @@ exports.allTask = async (req, res, next) => {
             nextPage: safePage + 1,
         });
     } catch (err) {
-        return next(err);
+        return forwardTaskError(err, req, next, 'allTask');
     }
 };

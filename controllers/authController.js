@@ -1,22 +1,8 @@
-const crypto = require('crypto');
-const { promisify } = require('util');
-
-const bcrypt = require('bcryptjs');
 const { validationResult } = require('express-validator');
-const sgMail = require('@sendgrid/mail');
 
+const authService = require('../services/authService');
 const logger = require('../utils/logger');
-
-const User = require('../models/user');
-
-sgMail.setApiKey(process.env.SGAPIKEY);
-
-const randomBytesAsync = promisify(crypto.randomBytes);
-
 const { mapValidationErrors } = require('../utils/validationHelpers');
-
-const BCRYPT_ROUNDS = 12;
-const RESET_TOKEN_TTL_MS = 60 * 60 * 1000;
 
 const renderRegister = (res, options = {}) => {
     return res.status(options.statusCode || 200).render('auth/register', {
@@ -70,8 +56,8 @@ exports.postRegister = async (req, res) => {
             });
         }
 
-        const existingUser = await User.findOne({ email });
-        if (existingUser) {
+        const user = await authService.registerUser(email, password);
+        if (!user) {
             return renderRegister(res, {
                 statusCode: 409,
                 oldInput: { email, password: '' },
@@ -80,26 +66,11 @@ exports.postRegister = async (req, res) => {
             });
         }
 
-        const hashedPassword = await bcrypt.hash(password, BCRYPT_ROUNDS);
-
-        await User.create({
-            email,
-            password: hashedPassword,
-        });
-
         req.flash('success', 'Registration successful. You can now log in.');
 
-        const msg = {
-            to: email,
-            from: process.env.EMAIL_FROM,
-            subject: 'Hello from Taskmodule.com',
-            text: 'Hello',
-            html: '<strong>Register Successfully</strong>',
-        };
-
-        sgMail.send(msg)
-            .then(() => console.log('Email sent successfully via SDK'))
-            .catch((err) => console.error(err.response ? err.response.body : err));
+        authService.sendRegistrationEmail(email)
+            .then(() => logger.info({ email }, 'Registration email sent'))
+            .catch((err) => logger.error({ err, email }, 'Registration email failed'));
 
         return res.redirect(303, '/login');
     } catch (err) {
@@ -127,10 +98,9 @@ exports.postLogin = async (req, res) => {
             });
         }
 
-        const user = await User.findOne({ email });
-        const isMatch = user ? await bcrypt.compare(password, user.password) : false;
+        const user = await authService.verifyCredentials(email, password);
 
-        if (!user || !isMatch) {
+        if (!user) {
             return renderLogin(res, {
                 statusCode: 401,
                 oldInput: { email, password: '' },
@@ -144,7 +114,6 @@ exports.postLogin = async (req, res) => {
                 req.flash('error', 'Unable to log in right now. Please try again.');
                 return res.redirect(303, '/login');
             }
-            req.session.isLoggedIn = true;
             req.session.user = { _id: user._id, email: user.email };
             req.flash('success', 'Logged in successfully.');
             return res.redirect(303, '/');
@@ -180,11 +149,8 @@ exports.postPassword = async (req, res) => {
             });
         }
 
-        const buffer = await randomBytesAsync(32);
-        const token = buffer.toString('hex');
-
-        const user = await User.findOne({ email });
-        if (!user) {
+        const token = await authService.createPasswordReset(email);
+        if (!token) {
             return renderForgotPassword(res, {
                 statusCode: 404,
                 oldInput: { email },
@@ -193,21 +159,6 @@ exports.postPassword = async (req, res) => {
             });
         }
 
-        user.resetToken = token;
-        user.resetTokenExpiration = Date.now() + RESET_TOKEN_TTL_MS;
-        await user.save();
-
-        const msg = {
-            to: email,
-            from: process.env.EMAIL_FROM,
-            subject: 'Password reset',
-            html: `
-                <p>You requested a password reset</p>
-                <p>Click this <a href="${process.env.APP_BASE_URL}/reset-password/${token}">link</a> to set a new password.</p>
-            `,
-        };
-
-        await sgMail.send(msg);
         req.flash('success', 'Password reset link sent to your email.');
         return res.redirect(303, '/login');
     } catch (err) {
@@ -220,10 +171,7 @@ exports.postPassword = async (req, res) => {
 exports.resetPassword = async (req, res) => {
     try {
         const token = req.params.token;
-        const user = await User.findOne({
-            resetToken: token,
-            resetTokenExpiration: { $gt: Date.now() },
-        });
+        const user = await authService.getResetPasswordUser(token);
 
         if (!user) {
             req.flash('error', 'Password reset link is invalid or expired.');
@@ -259,23 +207,12 @@ exports.setNewPassword = async (req, res) => {
             });
         }
 
-        const user = await User.findOne({
-            _id: userId,
-            resetToken: token,
-            resetTokenExpiration: { $gt: Date.now() },
-        });
+        const user = await authService.resetPassword({ password, token, userId });
 
         if (!user) {
             req.flash('error', 'Password reset link is invalid or expired.');
             return res.redirect(303, '/login');
         }
-
-        const hashedPassword = await bcrypt.hash(password, BCRYPT_ROUNDS);
-
-        user.password = hashedPassword;
-        user.resetToken = undefined;
-        user.resetTokenExpiration = undefined;
-        await user.save();
 
         req.flash('success', 'Password updated successfully. Please log in.');
         return res.redirect(303, '/login');

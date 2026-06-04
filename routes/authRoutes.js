@@ -11,56 +11,30 @@ const authLimiter = rateLimit({
     legacyHeaders: false,
 });
 
-const { body } = require('express-validator');
-
 const authController = require('../controllers/authController');
+const {
+    forgotPasswordValidators,
+    loginValidators,
+    registerValidators,
+    setPasswordValidators,
+} = require('../validators/authValidators');
 
 router.get('/register', authController.getRegister);
 
-router.post('/register', authLimiter, [
-    body('email')
-        .trim()
-        .isEmail()
-        .withMessage('Enter a valid email address.')
-        .normalizeEmail(),
-    body('password')
-        .trim()
-        .isLength({ min: 6 })
-        .withMessage('Password must be at least 6 characters long.'),
-], authController.postRegister);
+router.post('/register', authLimiter, registerValidators, authController.postRegister);
 
 router.get('/login', authLimiter, authController.getLogin);
 
-router.post('/login', authLimiter, [
-    body('email')
-        .trim()
-        .isEmail().withMessage('Enter a valid email address.'),
-    body('password')
-        .trim()
-        .notEmpty()
-        .withMessage('Password is required.'),
-], authController.postLogin);
+router.post('/login', authLimiter, loginValidators, authController.postLogin);
 
 router.post('/logout', authController.logout);
 
 router.get('/forgot-password', authLimiter, authController.forgotPassword);
 
-router.post('/forgot-password', authLimiter, [
-    body('email')
-        .trim()
-        .isEmail()
-        .withMessage('Enter a valid email address.')
-        .normalizeEmail(),
-], authController.postPassword);
+router.post('/forgot-password', authLimiter, forgotPasswordValidators, authController.postPassword);
 
 router.get('/reset-password/:token', authController.resetPassword);
 
-router.post('/set-password', [
-    body('password')
-        .trim()
-        .isLength({ min: 6 })
-        .withMessage('New password must be at least 6 characters long.'),
-], authController.setNewPassword);
+router.post('/set-password', setPasswordValidators, authController.setNewPassword);
 
 module.exports = router;
-

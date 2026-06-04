@@ -42,7 +42,7 @@
                         <br>
                         <strong>Created:</strong> <%= task.createdAt ? new Date(task.createdAt).toLocaleDateString() : 'Not set' %>
                         <br>
-                        <strong>Created By:</strong> <%= task.createdBy %>
+                        <strong>Created By:</strong> <%= task.createdBy && task.createdBy.email ? task.createdBy.email : 'Unknown user' %>
                     </p>
                     <p class="text-muted">Read-only public view</p>
                 </div>
